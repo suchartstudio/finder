@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UGREEN CM816 Smart Finder Tracker</title>
+  <title>Bluetooth Nearby Device Map</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
       --bg: #0f172a;
       --card: #1e293b;
+      --card-2: #0f172a;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --primary: #3b82f6;
@@ -25,7 +26,7 @@
       color: var(--text);
       padding: 16px;
     }
-    .container { max-width: 960px; margin: 0 auto; }
+    .container { max-width: 1180px; margin: 0 auto; }
     header {
       display: flex;
       justify-content: space-between;
@@ -44,12 +45,12 @@
       border: 1px solid var(--border);
     }
     .badge.ok { border-color: var(--success); color: var(--success); }
-    .grid {
+    .layout {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 380px 1fr;
       gap: 16px;
     }
-    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -57,58 +58,98 @@
       padding: 16px;
     }
     .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
-    input, select, textarea {
-      width: 100%;
-      padding: 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #0f172a;
-      color: var(--text);
-      font-size: 0.95rem;
-    }
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    button, .btn-link {
-      padding: 10px 14px;
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      padding: 9px 13px;
       border-radius: 8px;
       border: none;
       font-weight: 600;
       cursor: pointer;
-      font-size: 0.9rem;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+      font-size: 0.88rem;
     }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-success { background: var(--success); color: #052e16; }
     .btn-warning { background: var(--warning); color: #451a03; }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    #map { height: 340px; border-radius: 10px; margin-top: 12px; }
     .status-box {
       margin-top: 10px;
       padding: 10px;
       border-radius: 8px;
-      background: #0f172a;
+      background: var(--card-2);
       border: 1px solid var(--border);
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       color: var(--muted);
+      line-height: 1.45;
     }
-    .log-list { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-    .log-item {
-      padding: 10px;
+    .device-list {
+      margin-top: 12px;
+      max-height: 430px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .device-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .device-item:hover, .device-item.active { border-color: var(--primary); }
+    .device-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.94rem;
+      font-weight: 600;
+    }
+    .device-meta {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .device-actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .device-actions button { padding: 5px 9px; font-size: 0.78rem; }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    #map {
+      height: 560px;
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 900px) { #map { height: 400px; } }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    input[type="text"] {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px 10px;
       border-radius: 8px;
-      background: #0f172a;
       border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
       font-size: 0.88rem;
-    }
-    .log-item strong { color: var(--text); }
-    .note-warn {
-      margin-top: 16px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      line-height: 1.5;
     }
   </style>
 </head>
@@ -116,68 +157,46 @@
   <div class="container">
     <header>
       <div>
-        <h1>UGREEN CM816 Smart Finder</h1>
-        <div class="subtitle">Web Bluetooth Check-in + Firebase Realtime Database</div>
+        <h1>Bluetooth Nearby Device Map</h1>
+        <div class="subtitle">สแกนอุปกรณ์ Bluetooth ใกล้เคียง พร้อมบันทึกและแสดงพิกัดแต่ละอุปกรณ์บนแผนที่</div>
       </div>
       <div id="dbStatus" class="badge">กำลังเชื่อมต่อ Firebase...</div>
     </header>
 
-    <div class="grid">
+    <div class="layout">
       <div class="card">
-        <h2>1. เชื่อมต่อ Bluetooth (BLE)</h2>
+        <h2>สแกนและจัดการอุปกรณ์</h2>
         <div class="btn-row">
-          <button id="scanBleBtn" class="btn-primary">สแกนหา CM816 (Bluetooth)</button>
-          <button id="disconnectBleBtn" class="btn-outline" disabled>ตัดการเชื่อมต่อ</button>
+          <button id="scanOneBtn" class="btn-primary">เลือกอุปกรณ์ BLE</button>
+          <button id="scanAutoBtn" class="btn-warning">สแกนอัตโนมัติ (LE Scan)</button>
+          <button id="stopScanBtn" class="btn-outline" disabled>หยุดสแกน</button>
         </div>
-        <div id="bleInfo" class="status-box">
-          สถานะ BLE: ยังไม่ได้สแกน<br />
-          รองรับ Chrome / Edge บน Android หรือ Desktop (ผ่าน HTTPS)
+        <div id="scanStatus" class="status-box">
+          พร้อมใช้งาน — กด <strong>เลือกอุปกรณ์ BLE</strong> เพื่อเพิ่มอุปกรณ์ทีละตัว (รองรับทุก Chrome/Edge บน Android &amp; Desktop)<br />
+          หรือกด <strong>สแกนอัตโนมัติ</strong> เพื่อจับสัญญาณพร้อมค่า RSSI (ต้องรองรับ <code>requestLEScan</code>)
         </div>
 
-        <h2 style="margin-top: 20px;">2. บันทึกตำแหน่งและสถานะล่าสุด</h2>
-        <label for="deviceName">ชื่อสิ่งของ / ป้ายกำกับ</label>
-        <input id="deviceName" type="text" value="UGREEN CM816" placeholder="เช่น กุญแจรถ, กระเป๋าตังค์" />
+        <input id="searchInput" type="text" placeholder="ค้นหาชื่ออุปกรณ์หรือโน้ต..." />
 
-        <label for="deviceStatus">สถานะอุปกรณ์</label>
-        <select id="deviceStatus">
-          <option value="ปกติ">ปกติ (อยู่กับตัว)</option>
-          <option value="ตรวจพบใกล้เคียง">ตรวจพบใกล้เคียง</option>
-          <option value="กำลังค้นหา">กำลังค้นหา</option>
-          <option value="สูญหาย">สูญหาย (Lost Mode)</option>
-        </select>
-
-        <label for="deviceNote">บันทึกเพิ่มเติม</label>
-        <textarea id="deviceNote" rows="2" placeholder="เช่น วางไว้ในกระเป๋าเป้สีดำ"></textarea>
-
-        <div class="btn-row">
-          <button id="checkinBtn" class="btn-success">เช็กอินด้วย GPS เครื่องนี้</button>
-          <a id="mapsLink" class="btn-link btn-outline" href="#" target="_blank" rel="noopener">เปิดใน Google Maps</a>
+        <div class="device-list" id="deviceList">
+          <div class="status-box">กำลังโหลดรายการอุปกรณ์...</div>
         </div>
-        <div id="actionMsg" class="status-box">พร้อมบันทึกข้อมูลลง Firebase</div>
       </div>
 
       <div class="card">
-        <h2>แผนที่ตำแหน่งล่าสุด</h2>
-        <div id="latestMeta" class="status-box">ยังไม่มีข้อมูลตำแหน่งในฐานข้อมูล</div>
+        <div class="toolbar">
+          <h2 style="margin:0;">แผนที่ตำแหน่งอุปกรณ์ทั้งหมด (<span id="deviceCount">0</span>)</h2>
+          <div class="btn-row">
+            <button id="fitAllBtn" class="btn-outline">ดูหมุดทั้งหมด</button>
+            <button id="locateMeBtn" class="btn-success">ตำแหน่งฉัน</button>
+          </div>
+        </div>
         <div id="map"></div>
+        <div class="status-box" id="mapInfo">
+          คลิกที่อุปกรณ์ในรายการด้านซ้ายเพื่อซูมดูตำแหน่ง หรือคลิกหมุดบนแผนที่เพื่อดูรายละเอียด
+        </div>
       </div>
     </div>
-
-    <div class="card" style="margin-top: 16px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h2 style="margin:0;">ประวัติการอัปเดตล่าสุด</h2>
-        <button id="clearLogsBtn" class="btn-danger" style="padding:6px 10px; font-size:0.8rem;">ล้างประวัติ</button>
-      </div>
-      <div id="logList" class="log-list">
-        <div class="status-box">กำลังโหลดข้อมูล...</div>
-      </div>
-    </div>
-
-    <p class="note-warn">
-      <strong>หมายเหตุ:</strong> UGREEN CM816 ใช้เครือข่าย Apple Find My (ไม่มี Public Web API)
-      การค้นหาทั่วโลกและสั่งส่งเสียงเตือน (Play Sound) ยังคงต้องทำผ่านแอป <em>Find My</em> บน iPhone / iPad / Mac
-      ส่วนเว็บนี้ใช้บันทึกและติดตามตำแหน่งล่าสุดที่ตรวจพบผ่าน Bluetooth/GPS ร่วมกันบน Firebase Realtime Database
-    </p>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -185,10 +204,9 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-analytics.js";
     import {
-      getDatabase, ref, set, push, onValue, remove
+      getDatabase, ref, set, update, onValue, remove
     } from "https://www.gstatic.com/firebasejs/9.15.0/firebase-database.js";
 
-    // Firebase configuration
     const firebaseConfig = {
       apiKey: "AIzaSyDMptdLpLEdbeVFKZj82M0gyoV2m_2y5Pk",
       authDomain: "suchartstudio-9a78d.firebaseapp.com",
@@ -203,181 +221,333 @@
     const app = initializeApp(firebaseConfig);
     try { getAnalytics(app); } catch (_) {}
     const db = getDatabase(app);
+    const devicesRef = ref(db, "bt_devices");
 
-    const latestRef = ref(db, "trackers/cm816/latest");
-    const logsRef = ref(db, "trackers/cm816/logs");
-
-    // UI elements
+    // UI Elements
     const dbStatus = document.getElementById("dbStatus");
-    const bleInfo = document.getElementById("bleInfo");
-    const scanBleBtn = document.getElementById("scanBleBtn");
-    const disconnectBleBtn = document.getElementById("disconnectBleBtn");
-    const deviceNameEl = document.getElementById("deviceName");
-    const deviceStatusEl = document.getElementById("deviceStatus");
-    const deviceNoteEl = document.getElementById("deviceNote");
-    const checkinBtn = document.getElementById("checkinBtn");
-    const mapsLink = document.getElementById("mapsLink");
-    const actionMsg = document.getElementById("actionMsg");
-    const latestMeta = document.getElementById("latestMeta");
-    const logList = document.getElementById("logList");
-    const clearLogsBtn = document.getElementById("clearLogsBtn");
+    const scanOneBtn = document.getElementById("scanOneBtn");
+    const scanAutoBtn = document.getElementById("scanAutoBtn");
+    const stopScanBtn = document.getElementById("stopScanBtn");
+    const scanStatus = document.getElementById("scanStatus");
+    const searchInput = document.getElementById("searchInput");
+    const deviceList = document.getElementById("deviceList");
+    const deviceCount = document.getElementById("deviceCount");
+    const fitAllBtn = document.getElementById("fitAllBtn");
+    const locateMeBtn = document.getElementById("locateMeBtn");
+    const mapInfo = document.getElementById("mapInfo");
 
-    // Map setup (default: Khon Kaen, Thailand)
-    const map = L.map("map").setView([16.4322, 102.8236], 12);
+    // Map Setup (default: Khon Kaen, Thailand)
+    const map = L.map("map").setView([16.4322, 102.8236], 13);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors"
     }).addTo(map);
-    let marker = null;
 
-    // BLE State
-    let bleDevice = null;
-    let bleDeviceMeta = null;
+    const markerLayer = L.layerGroup().addTo(map);
+    const markersById = new Map();
+    let userMarker = null;
+    let devicesData = {};
+    let selectedId = null;
+    let activeScan = null;
+    let lastWriteById = new Map();
+
+    const COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#a855f7", "#06b6d4", "#ec4899"];
+
+    function colorForId(id) {
+      let hash = 0;
+      for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+      return COLORS[hash % COLORS.length];
+    }
+
+    function sanitizeKey(raw) {
+      return String(raw || "device").replace(/[.#$/\[\]]/g, "_");
+    }
 
     function formatTime(ts) {
-      return new Date(ts).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "medium" });
+      return new Date(ts).toLocaleString("th-TH", { dateStyle: "short", timeStyle: "medium" });
     }
 
-    function updateMap(lat, lng, popupText) {
-      if (marker) {
-        marker.setLatLng([lat, lng]).setPopupContent(popupText).openPopup();
-      } else {
-        marker = L.marker([lat, lng]).addTo(map).bindPopup(popupText).openPopup();
-      }
-      map.setView([lat, lng], 16);
-      mapsLink.href = `https://www.google.com/maps?q=${lat},${lng}`;
+    function estimateDistanceMeters(rssi) {
+      if (typeof rssi !== "number" || rssi === 0) return null;
+      const txPower = -59; // ค่าอ้างอิงที่ 1 เมตร
+      const ratio = rssi / txPower;
+      if (ratio < 1) return Math.max(0.5, Number(Math.pow(ratio, 10).toFixed(1)));
+      return Math.min(80, Number((0.89976 * Math.pow(ratio, 7.7095) + 0.111).toFixed(1)));
     }
 
-    // Web Bluetooth scan
-    scanBleBtn.addEventListener("click", async () => {
-      if (!navigator.bluetooth) {
-        bleInfo.textContent = "เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth API กรุณาใช้ Chrome/Edge บน Android หรือ Desktop";
-        return;
-      }
-      try {
-        bleInfo.textContent = "กำลังเปิดหน้าต่างเลือกอุปกรณ์ Bluetooth...";
-        bleDevice = await navigator.bluetooth.requestDevice({
-          acceptAllDevices: true,
-          optionalServices: ["battery_service", "device_information"]
-        });
-
-        bleDeviceMeta = {
-          id: bleDevice.id || "unknown",
-          name: bleDevice.name || "Unnamed BLE Device"
-        };
-
-        bleInfo.innerHTML = `พบอุปกรณ์: <strong>${bleDeviceMeta.name}</strong><br/>ID: ${bleDeviceMeta.id}`;
-        disconnectBleBtn.disabled = false;
-
-        try {
-          const server = await bleDevice.gatt.connect();
-          let batteryText = "";
-          try {
-            const service = await server.getPrimaryService("battery_service");
-            const char = await service.getCharacteristic("battery_level");
-            const val = await char.readValue();
-            batteryText = `<br/>แบตเตอรี่: ${val.getUint8(0)}%`;
-          } catch (_) {
-            batteryText = "<br/>หมายเหตุ: อุปกรณ์ Find My อาจไม่เปิดให้อ่านค่าแบตเตอรี่/บริการ GATT ผ่านเว็บโดยตรง";
-          }
-          bleInfo.innerHTML += `<br/>สถานะ: เชื่อมต่อ GATT แล้ว${batteryText}`;
-        } catch (err) {
-          bleInfo.innerHTML += `<br/>สถานะ: พบสัญญาณ Bluetooth แล้ว (เชื่อมต่อ GATT ไม่ได้: ${err.message})`;
-        }
-
-        bleDevice.addEventListener("gattserverdisconnected", () => {
-          bleInfo.innerHTML += "<br/>ตัดการเชื่อมต่อแล้ว";
-          disconnectBleBtn.disabled = true;
-        });
-      } catch (err) {
-        bleInfo.textContent = `ยกเลิกหรือไม่พบอุปกรณ์: ${err.message}`;
-      }
-    });
-
-    disconnectBleBtn.addEventListener("click", () => {
-      if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
-        bleDevice.gatt.disconnect();
-      }
-      disconnectBleBtn.disabled = true;
-    });
-
-    // GPS Check-in to Firebase
-    checkinBtn.addEventListener("click", () => {
-      if (!navigator.geolocation) {
-        actionMsg.textContent = "เบราว์เซอร์ไม่รองรับ Geolocation";
-        return;
-      }
-      actionMsg.textContent = "กำลังอ่านพิกัด GPS...";
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const payload = {
-            name: deviceNameEl.value.trim() || "UGREEN CM816",
-            status: deviceStatusEl.value,
-            note: deviceNoteEl.value.trim(),
+    function getCurrentPosition() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) return reject(new Error("เบราว์เซอร์ไม่รองรับ Geolocation"));
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({
             lat: Number(pos.coords.latitude.toFixed(6)),
             lng: Number(pos.coords.longitude.toFixed(6)),
-            accuracy: Math.round(pos.coords.accuracy),
-            ble: bleDeviceMeta,
+            accuracy: Math.round(pos.coords.accuracy)
+          }),
+          (err) => reject(err),
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+    }
+
+    async function saveDevice(rawId, name, rssi = null) {
+      const key = sanitizeKey(rawId);
+      const now = Date.now();
+      // ลดการเขียน Firebase ซ้ำถี่เกินไปในโหมดสแกนอัตโนมัติ (อย่างน้อย 8 วินาที/อุปกรณ์)
+      if (lastWriteById.has(key) && now - lastWriteById.get(key) < 8000) return;
+      lastWriteById.set(key, now);
+
+      const pos = await getCurrentPosition();
+      const existing = devicesData[key];
+      const payload = {
+        id: rawId,
+        key,
+        name: existing?.customName || name || "Unknown BLE Device",
+        customName: existing?.customName || "",
+        note: existing?.note || "",
+        lat: pos.lat,
+        lng: pos.lng,
+        accuracy: pos.accuracy,
+        rssi: typeof rssi === "number" ? rssi : (existing?.rssi ?? null),
+        estDistance: estimateDistanceMeters(rssi) ?? existing?.estDistance ?? null,
+        updatedAt: now
+      };
+      await set(ref(db, `bt_devices/${key}`), payload);
+      return payload;
+    }
+
+    function renderAll() {
+      const query = searchInput.value.trim().toLowerCase();
+      const items = Object.values(devicesData)
+        .filter((d) => {
+          if (!query) return true;
+          return (
+            (d.name || "").toLowerCase().includes(query) ||
+            (d.note || "").toLowerCase().includes(query) ||
+            (d.id || "").toLowerCase().includes(query)
+          );
+        })
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+      deviceCount.textContent = items.length;
+      markerLayer.clearLayers();
+      markersById.clear();
+
+      if (items.length === 0) {
+        deviceList.innerHTML = '<div class="status-box">ยังไม่มีอุปกรณ์ในระบบ กดปุ่มสแกนด้านบนเพื่อเริ่มต้น</div>';
+        return;
+      }
+
+      deviceList.innerHTML = items.map((d) => {
+        const color = colorForId(d.key);
+        const distText = d.estDistance != null ? `~${d.estDistance} ม.` : "-";
+        const rssiText = d.rssi != null ? `${d.rssi} dBm` : "-";
+        return `
+          <div class="device-item ${selectedId === d.key ? "active" : ""}" data-key="${d.key}">
+            <div class="device-head">
+              <span><span class="dot" style="background:${color}"></span>${d.name}</span>
+              <span style="font-size:0.78rem;color:var(--muted);">${rssiText}</span>
+            </div>
+            <div class="device-meta">
+              พิกัด: ${d.lat}, ${d.lng} (±${d.accuracy || "-"} ม.) | ระยะประมาณ: ${distText}<br/>
+              อัปเดต: ${formatTime(d.updatedAt)}${d.note ? `<br/>โน้ต: ${d.note}` : ""}
+            </div>
+            <div class="device-actions">
+              <button class="btn-outline" data-action="focus" data-key="${d.key}">ดูบนแผนที่</button>
+              <button class="btn-outline" data-action="update" data-key="${d.key}">อัปเดตพิกัด</button>
+              <button class="btn-outline" data-action="edit" data-key="${d.key}">แก้ไข</button>
+              <button class="btn-danger" data-action="delete" data-key="${d.key}">ลบ</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      items.forEach((d) => {
+        const color = colorForId(d.key);
+        const radius = d.estDistance != null ? Math.max(8, d.estDistance) : Math.max(12, d.accuracy || 15);
+        L.circle([d.lat, d.lng], {
+          radius,
+          color,
+          fillColor: color,
+          fillOpacity: 0.14,
+          weight: 1.5
+        }).addTo(markerLayer);
+
+        const marker = L.circleMarker([d.lat, d.lng], {
+          radius: 9,
+          color: "#fff",
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 0.95
+        }).addTo(markerLayer);
+
+        const mapsUrl = `https://www.google.com/maps?q=${d.lat},${d.lng}`;
+        marker.bindPopup(
+          `<b>${d.name}</b><br/>` +
+          `พิกัด: ${d.lat}, ${d.lng}<br/>` +
+          `RSSI: ${d.rssi != null ? d.rssi + " dBm" : "-"}` +
+          `${d.estDistance != null ? ` (~${d.estDistance} ม.)` : ""}<br/>` +
+          `อัปเดต: ${formatTime(d.updatedAt)}` +
+          `${d.note ? `<br/>โน้ต: ${d.note}` : ""}` +
+          `<br/><a href="${mapsUrl}" target="_blank" rel="noopener">เปิดใน Google Maps</a>`
+        );
+        marker.on("click", () => {
+          selectedId = d.key;
+          mapInfo.textContent = `${d.name} — พิกัด ${d.lat}, ${d.lng} (อัปเดต ${formatTime(d.updatedAt)})`;
+        });
+        markersById.set(d.key, marker);
+      });
+    }
+
+    function fitAllMarkers() {
+      const coords = Object.values(devicesData).map((d) => [d.lat, d.lng]);
+      if (coords.length === 0) return;
+      if (coords.length === 1) {
+        map.setView(coords[0], 17);
+      } else {
+        map.fitBounds(coords, { padding: [40, 40] });
+      }
+    }
+
+    // List actions
+    deviceList.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-action]");
+      const row = e.target.closest(".device-item");
+      if (!row) return;
+      const key = (btn || row).dataset.key;
+      const d = devicesData[key];
+      if (!d) return;
+
+      if (!btn || btn.dataset.action === "focus") {
+        selectedId = key;
+        renderAll();
+        const m = markersById.get(key);
+        map.setView([d.lat, d.lng], 18);
+        if (m) m.openPopup();
+        mapInfo.textContent = `${d.name} — พิกัด ${d.lat}, ${d.lng}`;
+        return;
+      }
+
+      if (btn.dataset.action === "update") {
+        try {
+          scanStatus.textContent = `กำลังอัปเดตพิกัดให้ ${d.name}...`;
+          const pos = await getCurrentPosition();
+          await update(ref(db, `bt_devices/${key}`), {
+            lat: pos.lat,
+            lng: pos.lng,
+            accuracy: pos.accuracy,
             updatedAt: Date.now()
-          };
-          try {
-            await set(latestRef, payload);
-            await push(logsRef, payload);
-            actionMsg.textContent = `บันทึกสำเร็จ (${payload.lat}, ${payload.lng})`;
-          } catch (err) {
-            actionMsg.textContent = `บันทึกไม่สำเร็จ: ${err.message} (ตรวจสอบ Firebase Database Rules)`;
-          }
-        },
-        (err) => {
-          actionMsg.textContent = `อ่านพิกัดไม่ได้: ${err.message}`;
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
+          });
+          scanStatus.textContent = `อัปเดตพิกัด ${d.name} เรียบร้อย (${pos.lat}, ${pos.lng})`;
+        } catch (err) {
+          scanStatus.textContent = `อัปเดตพิกัดไม่สำเร็จ: ${err.message}`;
+        }
+      } else if (btn.dataset.action === "edit") {
+        const newName = prompt("ชื่ออุปกรณ์:", d.name);
+        if (newName === null) return;
+        const newNote = prompt("โน้ตเพิ่มเติม:", d.note || "");
+        if (newNote === null) return;
+        await update(ref(db, `bt_devices/${key}`), {
+          name: newName.trim() || d.name,
+          customName: newName.trim() || "",
+          note: newNote.trim()
+        });
+      } else if (btn.dataset.action === "delete") {
+        if (!confirm(`ลบอุปกรณ์ "${d.name}" ออกจากแผนที่?`)) return;
+        await remove(ref(db, `bt_devices/${key}`));
+      }
     });
 
-    // Realtime listener for latest location
-    onValue(latestRef, (snapshot) => {
+    // Scan single device via Web Bluetooth picker
+    scanOneBtn.addEventListener("click", async () => {
+      if (!navigator.bluetooth) {
+        scanStatus.textContent = "เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth API กรุณาใช้ Chrome/Edge บน Android หรือ Desktop";
+        return;
+      }
+      try {
+        scanStatus.textContent = "กำลังเปิดหน้าต่างเลือกอุปกรณ์ Bluetooth...";
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true
+        });
+        scanStatus.textContent = `กำลังบันทึกพิกัดของ ${device.name || device.id}...`;
+        const saved = await saveDevice(device.id, device.name || "Unnamed BLE");
+        if (saved) {
+          selectedId = saved.key;
+          map.setView([saved.lat, saved.lng], 18);
+          scanStatus.textContent = `บันทึก ${saved.name} ที่ (${saved.lat}, ${saved.lng}) เรียบร้อย`;
+        }
+      } catch (err) {
+        scanStatus.textContent = `ยกเลิกหรือเกิดข้อผิดพลาด: ${err.message}`;
+      }
+    });
+
+    // Auto scan via experimental requestLEScan (captures RSSI)
+    scanAutoBtn.addEventListener("click", async () => {
+      if (!navigator.bluetooth || typeof navigator.bluetooth.requestLEScan !== "function") {
+        scanStatus.innerHTML =
+          "เบราว์เซอร์นี้ยังไม่เปิดใช้ <code>requestLEScan</code> (ใช้ปุ่ม <strong>เลือกอุปกรณ์ BLE</strong> แทน หรือเปิด flag experimental บน Chrome/Edge)";
+        return;
+      }
+      try {
+        activeScan = await navigator.bluetooth.requestLEScan({ acceptAllAdvertisements: true });
+        scanAutoBtn.disabled = true;
+        stopScanBtn.disabled = false;
+        scanStatus.textContent = "กำลังสแกนสัญญาณ Bluetooth รอบตัวอัตโนมัติ... (บันทึกอุปกรณ์พร้อม RSSI ลงแผนที่)";
+
+        navigator.bluetooth.addEventListener("advertisementreceived", onAdvReceived);
+      } catch (err) {
+        scanStatus.textContent = `เริ่มสแกนอัตโนมัติไม่ได้: ${err.message}`;
+      }
+    });
+
+    async function onAdvReceived(event) {
+      try {
+        const name = event.device.name || `BLE-${event.device.id.slice(0, 6)}`;
+        await saveDevice(event.device.id, name, event.rssi);
+      } catch (_) {}
+    }
+
+    stopScanBtn.addEventListener("click", () => {
+      if (activeScan && activeScan.active) activeScan.stop();
+      navigator.bluetooth?.removeEventListener("advertisementreceived", onAdvReceived);
+      activeScan = null;
+      scanAutoBtn.disabled = false;
+      stopScanBtn.disabled = true;
+      scanStatus.textContent = "หยุดการสแกนอัตโนมัติแล้ว";
+    });
+
+    fitAllBtn.addEventListener("click", fitAllMarkers);
+
+    locateMeBtn.addEventListener("click", async () => {
+      try {
+        const pos = await getCurrentPosition();
+        if (userMarker) {
+          userMarker.setLatLng([pos.lat, pos.lng]);
+        } else {
+          userMarker = L.marker([pos.lat, pos.lng]).addTo(map).bindPopup("ตำแหน่งของคุณ");
+        }
+        map.setView([pos.lat, pos.lng], 17);
+        userMarker.openPopup();
+      } catch (err) {
+        mapInfo.textContent = `อ่านตำแหน่งของคุณไม่ได้: ${err.message}`;
+      }
+    });
+
+    searchInput.addEventListener("input", renderAll);
+
+    // Realtime sync from Firebase
+    let firstLoad = true;
+    onValue(devicesRef, (snapshot) => {
       dbStatus.textContent = "Firebase เชื่อมต่อแล้ว";
       dbStatus.classList.add("ok");
-      const data = snapshot.val();
-      if (!data) {
-        latestMeta.textContent = "ยังไม่มีข้อมูลตำแหน่งในฐานข้อมูล";
-        return;
+      devicesData = snapshot.val() || {};
+      renderAll();
+      if (firstLoad && Object.keys(devicesData).length > 0) {
+        fitAllMarkers();
+        firstLoad = false;
       }
-      latestMeta.innerHTML =
-        `<strong>${data.name}</strong> — สถานะ: <strong>${data.status}</strong><br/>` +
-        `พิกัด: ${data.lat}, ${data.lng} (±${data.accuracy || "-"} ม.)<br/>` +
-        `อัปเดตล่าสุด: ${formatTime(data.updatedAt)}` +
-        (data.note ? `<br/>โน้ต: ${data.note}` : "");
-      updateMap(data.lat, data.lng, `<b>${data.name}</b><br/>${data.status}`);
     }, (err) => {
-      dbStatus.textContent = `เชื่อมต่อ Firebase ไม่สำเร็จ`;
-      latestMeta.textContent = `Error: ${err.message}`;
-    });
-
-    // Realtime listener for logs
-    onValue(logsRef, (snapshot) => {
-      const val = snapshot.val();
-      if (!val) {
-        logList.innerHTML = '<div class="status-box">ยังไม่มีประวัติ</div>';
-        return;
-      }
-      const items = Object.values(val).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20);
-      logList.innerHTML = items.map((item) => `
-        <div class="log-item">
-          <strong>${item.name}</strong> [${item.status}] — ${formatTime(item.updatedAt)}<br/>
-          พิกัด: ${item.lat}, ${item.lng} ${item.note ? `| โน้ต: ${item.note}` : ""}
-        </div>
-      `).join("");
-    });
-
-    clearLogsBtn.addEventListener("click", async () => {
-      if (!confirm("ต้องการล้างประวัติทั้งหมดใช่ไหม?")) return;
-      try {
-        await remove(logsRef);
-        actionMsg.textContent = "ล้างประวัติเรียบร้อย";
-      } catch (err) {
-        actionMsg.textContent = `ล้างไม่สำเร็จ: ${err.message}`;
-      }
+      dbStatus.textContent = "เชื่อมต่อ Firebase ไม่สำเร็จ";
+      scanStatus.textContent = `Firebase Error: ${err.message}`;
     });
   </script>
 </body>
